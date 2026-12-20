@@ -1,0 +1,622 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+enum UserStatus {
+  ACTIVE
+  DISABLED
+}
+
+enum Metal {
+  GOLD
+  SILVER
+  PLATINUM
+}
+
+enum PriceType {
+  FIXED
+  INDICATIVE
+}
+
+enum ItemStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+enum StockMovementType {
+  OPENING
+  RECEIPT
+  SALE
+  RETURN
+  EXCHANGE_IN
+  EXCHANGE_OUT
+  DAMAGE
+  ADJUSTMENT
+  RESERVATION
+  RELEASE
+}
+
+enum PaymentMethod {
+  CASH
+  UPI
+  CARD
+  BANK_TRANSFER
+  ADVANCE
+  GATEWAY
+}
+
+enum InvoiceStatus {
+  ISSUED
+  CANCELLED
+}
+
+enum OrderStatus {
+  PENDING_PAYMENT
+  PAID
+  PREPARING
+  READY
+  DISPATCHED
+  DELIVERED
+  COLLECTED
+  CANCELLED
+  REFUND_PENDING
+  REFUNDED
+}
+
+enum PaymentStatus {
+  CREATED
+  PENDING
+  AUTHORIZED
+  PAID
+  FAILED
+  CANCELLED
+  REFUND_PENDING
+  PARTIALLY_REFUNDED
+  REFUNDED
+}
+
+enum FulfilmentMethod {
+  DELIVERY
+  PICKUP
+}
+
+enum OutboxStatus {
+  PENDING
+  PROCESSING
+  SENT
+  FAILED
+}
+
+enum StockReservationStatus {
+  ACTIVE
+  CONSUMED
+  RELEASED
+  EXPIRED
+}
+
+model User {
+  id               String               @id @default(auto()) @map("_id") @db.ObjectId
+  email            String               @unique
+  name             String
+  passwordHash     String
+  status           UserStatus           @default(ACTIVE)
+  createdAt        DateTime             @default(now())
+  updatedAt        DateTime             @updatedAt
+  userRoles        UserRole[]
+  refreshSessions  RefreshSession[]
+  auditLogs        AuditLog[]
+  stockMovements   StockMovement[]      @relation("StockMovementActor")
+  rateUpdates      MetalRate[]          @relation("MetalRateActor")
+  issuedInvoices   Invoice[]            @relation("InvoiceActor")
+  invoicePayments  InvoicePayment[]     @relation("InvoicePaymentActor")
+  orderTransitions OrderStatusHistory[] @relation("OrderStatusActor")
+  stockAudits      StockAudit[]         @relation("StockAuditActor")
+}
+
+model Role {
+  id          String           @id @default(auto()) @map("_id") @db.ObjectId
+  key         String           @unique
+  name        String
+  userRoles   UserRole[]
+  permissions RolePermission[]
+}
+
+model Permission {
+  id    String           @id @default(auto()) @map("_id") @db.ObjectId
+  key   String           @unique
+  roles RolePermission[]
+}
+
+model UserRole {
+  id     String @id @default(auto()) @map("_id") @db.ObjectId
+  userId String @db.ObjectId
+  roleId String @db.ObjectId
+  user   User   @relation(fields: [userId], references: [id], onDelete: Restrict)
+  role   Role   @relation(fields: [roleId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, roleId])
+}
+
+model RolePermission {
+  id           String     @id @default(auto()) @map("_id") @db.ObjectId
+  roleId       String     @db.ObjectId
+  permissionId String     @db.ObjectId
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Restrict)
+
+  @@unique([roleId, permissionId])
+}
+
+model RefreshSession {
+  id        String    @id @default(auto()) @map("_id") @db.ObjectId
+  userId    String    @db.ObjectId
+  tokenHash String
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId, expiresAt])
+}
+
+model Category {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  name      String
+  slug      String   @unique
+  visible   Boolean  @default(true)
+  createdAt DateTime @default(now())
+  items     Item[]
+}
+
+model Brand {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  name      String
+  slug      String   @unique
+  visible   Boolean  @default(true)
+  createdAt DateTime @default(now())
+  items     Item[]
+}
+
+model Item {
+  id                      String             @id @default(auto()) @map("_id") @db.ObjectId
+  sku                     String             @unique
+  slug                    String             @unique
+  name                    String
+  description             String             @default("")
+  categoryId              String             @db.ObjectId
+  brandId                 String?            @db.ObjectId
+  metal                   Metal
+  purity                  String
+  grossWeightMilli        BigInt             @db.Long
+  netWeightMilli          BigInt             @db.Long
+  stoneWeightMilli        BigInt             @default(0) @db.Long
+  stoneDetails            String?
+  stoneChargePaise        BigInt             @default(0) @db.Long
+  makingChargeMode        String
+  makingChargeValueScaled BigInt             @db.Long
+  huid                    String?
+  onlineSaleEnabled       Boolean            @default(false)
+  websiteVisible          Boolean            @default(false)
+  displayPricePaise       BigInt?            @db.Long
+  priceType               PriceType          @default(INDICATIVE)
+  status                  ItemStatus         @default(ACTIVE)
+  inventoryVersion        Int                @default(0)
+  stockBalanceMilli       BigInt             @default(0) @db.Long
+  createdAt               DateTime           @default(now())
+  updatedAt               DateTime           @updatedAt
+  category                Category           @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  brand                   Brand?             @relation(fields: [brandId], references: [id], onDelete: Restrict)
+  images                  ItemImage[]
+  movements               StockMovement[]
+  orderLines              OrderLine[]
+  invoiceLines            InvoiceLine[]
+  reservations            StockReservation[]
+  stockAuditLines         StockAuditLine[]
+
+  @@index([websiteVisible, status, categoryId])
+  @@index([metal, purity])
+  @@index([name])
+}
+
+model ItemImage {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  itemId    String   @db.ObjectId
+  objectKey String
+  alt       String
+  position  Int      @default(0)
+  createdAt DateTime @default(now())
+  item      Item     @relation(fields: [itemId], references: [id], onDelete: Restrict)
+
+  @@unique([itemId, objectKey])
+  @@index([itemId, position])
+}
+
+model StockMovement {
+  id                 String            @id @default(auto()) @map("_id") @db.ObjectId
+  itemId             String            @db.ObjectId
+  type               StockMovementType
+  quantityDeltaMilli BigInt            @db.Long
+  reference          String?
+  reason             String?
+  actorId            String?           @db.ObjectId
+  createdAt          DateTime          @default(now())
+  item               Item              @relation(fields: [itemId], references: [id], onDelete: Restrict)
+  actor              User?             @relation("StockMovementActor", fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([itemId, createdAt])
+  @@index([type, createdAt])
+}
+
+model MetalRate {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  metal       Metal
+  purity      String
+  ratePaise   BigInt   @db.Long
+  currency    String   @default("INR")
+  unit        String   @default("GRAM")
+  source      String
+  note        String?
+  effectiveAt DateTime
+  actorId     String?  @db.ObjectId
+  createdAt   DateTime @default(now())
+  actor       User?    @relation("MetalRateActor", fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([metal, purity, effectiveAt(sort: Desc)])
+}
+
+model Customer {
+  id        String            @id @default(auto()) @map("_id") @db.ObjectId
+  name      String
+  phone     String            @unique
+  email     String?
+  address   String?
+  notes     String?
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+  consents  CustomerConsent[]
+  invoices  Invoice[]
+  orders    Order[]
+  addresses CustomerAddress[]
+
+  @@index([name])
+}
+
+model CustomerAddress {
+  id         String   @id @default(auto()) @map("_id") @db.ObjectId
+  customerId String   @db.ObjectId
+  label      String?
+  recipient  String
+  phone      String
+  line1      String
+  line2      String?
+  city       String
+  state      String
+  postalCode String
+  country    String   @default("IN")
+  createdAt  DateTime @default(now())
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Restrict)
+
+  @@index([customerId])
+}
+
+model CustomerConsent {
+  id         String   @id @default(auto()) @map("_id") @db.ObjectId
+  customerId String   @db.ObjectId
+  purpose    String
+  channel    String
+  granted    Boolean
+  source     String
+  createdAt  DateTime @default(now())
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Restrict)
+
+  @@index([customerId, purpose, createdAt])
+}
+
+model ContactEnquiry {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  name      String
+  phone     String
+  email     String?
+  message   String
+  consent   Boolean
+  status    String   @default("NEW")
+  createdAt DateTime @default(now())
+
+  @@index([status, createdAt])
+}
+
+model TaxSettings {
+  id         String    @id @default(auto()) @map("_id") @db.ObjectId
+  version    Int       @unique
+  approved   Boolean   @default(false)
+  config     Json
+  approvedBy String?   @db.ObjectId
+  approvedAt DateTime?
+  createdAt  DateTime  @default(now())
+}
+
+model BillSeries {
+  id            String   @id @default(auto()) @map("_id") @db.ObjectId
+  name          String   @unique
+  prefix        String
+  nextNumber    BigInt   @default(1) @db.Long
+  financialYear String
+  updatedAt     DateTime @updatedAt
+}
+
+model Invoice {
+  id            String           @id @default(auto()) @map("_id") @db.ObjectId
+  number        String           @unique
+  customerId    String?          @db.ObjectId
+  status        InvoiceStatus    @default(ISSUED)
+  currency      String           @default("INR")
+  subtotalPaise BigInt           @db.Long
+  discountPaise BigInt           @default(0) @db.Long
+  taxPaise      BigInt           @default(0) @db.Long
+  totalPaise    BigInt           @db.Long
+  paidPaise     BigInt           @default(0) @db.Long
+  calculation   Json
+  issuedAt      DateTime         @default(now())
+  actorId       String           @db.ObjectId
+  customer      Customer?        @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  actor         User             @relation("InvoiceActor", fields: [actorId], references: [id], onDelete: Restrict)
+  lines         InvoiceLine[]
+  payments      InvoicePayment[]
+  returns       ReturnRecord[]
+  exchanges     ExchangeItem[]
+
+  @@index([issuedAt, customerId])
+}
+
+model InvoiceLine {
+  id             String  @id @default(auto()) @map("_id") @db.ObjectId
+  invoiceId      String  @db.ObjectId
+  itemId         String  @db.ObjectId
+  quantityMilli  BigInt  @db.Long
+  description    String
+  calculation    Json
+  lineTotalPaise BigInt  @db.Long
+  invoice        Invoice @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  item           Item    @relation(fields: [itemId], references: [id], onDelete: Restrict)
+}
+
+model InvoicePayment {
+  id          String        @id @default(auto()) @map("_id") @db.ObjectId
+  invoiceId   String        @db.ObjectId
+  amountPaise BigInt        @db.Long
+  method      PaymentMethod
+  reference   String?
+  actorId     String        @db.ObjectId
+  receivedAt  DateTime      @default(now())
+  invoice     Invoice       @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  actor       User          @relation("InvoicePaymentActor", fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([invoiceId, receivedAt])
+}
+
+model Order {
+  id               String               @id @default(auto()) @map("_id") @db.ObjectId
+  number           String               @unique
+  publicTokenHash  String               @unique
+  customerId       String               @db.ObjectId
+  status           OrderStatus          @default(PENDING_PAYMENT)
+  paymentStatus    PaymentStatus        @default(CREATED)
+  fulfilment       FulfilmentMethod
+  address          Json?
+  currency         String               @default("INR")
+  totalPaise       BigInt               @db.Long
+  priceSnapshot    Json
+  reservationUntil DateTime
+  gatewayOrderId   String?              @unique
+  gatewayPaymentId String?              @unique
+  createdAt        DateTime             @default(now())
+  updatedAt        DateTime             @updatedAt
+  customer         Customer             @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  lines            OrderLine[]
+  statusHistory    OrderStatusHistory[]
+  reservations     StockReservation[]
+
+  @@index([status, createdAt])
+}
+
+model OrderLine {
+  id             String @id @default(auto()) @map("_id") @db.ObjectId
+  orderId        String @db.ObjectId
+  itemId         String @db.ObjectId
+  quantityMilli  BigInt @db.Long
+  unitPricePaise BigInt @db.Long
+  snapshot       Json
+  order          Order  @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  item           Item   @relation(fields: [itemId], references: [id], onDelete: Restrict)
+}
+
+model OrderStatusHistory {
+  id         String       @id @default(auto()) @map("_id") @db.ObjectId
+  orderId    String       @db.ObjectId
+  fromStatus OrderStatus?
+  toStatus   OrderStatus
+  reason     String?
+  actorId    String?      @db.ObjectId
+  createdAt  DateTime     @default(now())
+  order      Order        @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  actor      User?        @relation("OrderStatusActor", fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([orderId, createdAt])
+}
+
+model StockReservation {
+  id            String                 @id @default(auto()) @map("_id") @db.ObjectId
+  orderId       String                 @db.ObjectId
+  itemId        String                 @db.ObjectId
+  quantityMilli BigInt                 @db.Long
+  status        StockReservationStatus @default(ACTIVE)
+  expiresAt     DateTime
+  createdAt     DateTime               @default(now())
+  order         Order                  @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  item          Item                   @relation(fields: [itemId], references: [id], onDelete: Restrict)
+
+  @@index([status, expiresAt])
+  @@index([itemId, status])
+}
+
+model PaymentWebhookEvent {
+  id              String    @id @default(auto()) @map("_id") @db.ObjectId
+  provider        String
+  providerEventId String
+  eventType       String
+  processedAt     DateTime?
+  result          String?
+  createdAt       DateTime  @default(now())
+
+  @@unique([provider, providerEventId])
+}
+
+model IdempotencyKey {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  scope     String
+  key       String
+  response  Json?
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+
+  @@unique([scope, key])
+  @@index([expiresAt])
+}
+
+model NotificationOutbox {
+  id          String       @id @default(auto()) @map("_id") @db.ObjectId
+  kind        String
+  dedupeKey   String       @unique
+  payload     Json
+  status      OutboxStatus @default(PENDING)
+  attempts    Int          @default(0)
+  availableAt DateTime     @default(now())
+  sentAt      DateTime?
+  lastError   String?
+  createdAt   DateTime     @default(now())
+
+  @@index([status, availableAt])
+}
+
+model NotificationLog {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  kind        String
+  reference   String?
+  destination String
+  providerId  String?
+  status      String
+  errorCode   String?
+  attempts    Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([reference, createdAt])
+}
+
+model StockAudit {
+  id          String           @id @default(auto()) @map("_id") @db.ObjectId
+  reference   String           @unique
+  status      String
+  reason      String?
+  actorId     String           @db.ObjectId
+  createdAt   DateTime         @default(now())
+  completedAt DateTime?
+  actor       User             @relation("StockAuditActor", fields: [actorId], references: [id], onDelete: Restrict)
+  lines       StockAuditLine[]
+}
+
+model StockAuditLine {
+  id                    String     @id @default(auto()) @map("_id") @db.ObjectId
+  stockAuditId          String     @db.ObjectId
+  itemId                String     @db.ObjectId
+  expectedQuantityMilli BigInt     @db.Long
+  countedQuantityMilli  BigInt?    @db.Long
+  varianceMilli         BigInt?    @db.Long
+  approvedBy            String?    @db.ObjectId
+  approvedAt            DateTime?
+  audit                 StockAudit @relation(fields: [stockAuditId], references: [id], onDelete: Restrict)
+  item                  Item       @relation(fields: [itemId], references: [id], onDelete: Restrict)
+
+  @@unique([stockAuditId, itemId])
+}
+
+model StoreSettings {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  key       String   @unique
+  value     Json
+  isPublic  Boolean  @default(false)
+  updatedAt DateTime @updatedAt
+  updatedBy String?  @db.ObjectId
+}
+
+model StoreLocation {
+  id            String   @id @default(auto()) @map("_id") @db.ObjectId
+  name          String
+  address       String
+  phone         String?
+  openingHours  Json?
+  directionsUrl String?
+  visible       Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([visible, name])
+}
+
+model ReturnRecord {
+  id          String      @id @default(auto()) @map("_id") @db.ObjectId
+  reference   String      @unique
+  invoiceId   String      @db.ObjectId
+  status      String
+  reason      String
+  amountPaise BigInt      @db.Long
+  actorId     String      @db.ObjectId
+  createdAt   DateTime    @default(now())
+  invoice     Invoice     @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  creditNote  CreditNote?
+}
+
+model CreditNote {
+  id          String       @id @default(auto()) @map("_id") @db.ObjectId
+  number      String       @unique
+  returnId    String       @unique @db.ObjectId
+  amountPaise BigInt       @db.Long
+  issuedAt    DateTime     @default(now())
+  snapshot    Json
+  return      ReturnRecord @relation(fields: [returnId], references: [id], onDelete: Restrict)
+}
+
+model ExchangeItem {
+  id                   String  @id @default(auto()) @map("_id") @db.ObjectId
+  invoiceId            String  @db.ObjectId
+  metal                Metal
+  purity               String
+  weightMilli          BigInt  @db.Long
+  deductionWeightMilli BigInt  @db.Long
+  ratePaisePerGram     BigInt  @db.Long
+  creditPaise          BigInt  @db.Long
+  physicalReference    String
+  snapshot             Json
+  invoice              Invoice @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+}
+
+model AuditLog {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  actorId   String?  @db.ObjectId
+  action    String
+  entity    String
+  entityId  String?
+  reason    String?
+  requestId String?
+  metadata  Json?
+  createdAt DateTime @default(now())
+  actor     User?    @relation(fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([entity, entityId, createdAt])
+  @@index([actorId, createdAt])
+}

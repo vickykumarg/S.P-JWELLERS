@@ -1,0 +1,27 @@
+{
+  "name": "@jewellery/billing-engine",
+  "version": "1.0.0",
+  "private": true,
+  "type": "commonjs",
+  "main": "./dist/billing.js",
+  "types": "./dist/billing.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/billing.d.ts",
+      "require": "./dist/billing.js",
+      "default": "./dist/billing.js"
+    }
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc"
+  },
+  "dependencies": {
+    "decimal.js": "^10.6.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.0",
+    "vitest": "^3.2.0"
+  }
+}

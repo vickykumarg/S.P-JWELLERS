@@ -1,0 +1,9 @@
+# Architecture
+
+The project is an npm-workspace monorepo. The public storefront lives at `apps/web`; the backend at `apps/api` is a NestJS REST service mounted under `/api/v1`. MongoDB accessed through Prisma 6.19 is the authoritative store. Local Docker Compose runs a single-node MongoDB replica set and Redis; the replica set is required for transactions.
+
+The API currently has modular authentication/RBAC, health, catalogue, rate, stock, customer and audit components. Protected routes use short-lived access JWT cookies, rotating opaque refresh tokens, a CSRF double-submit token for cookie-authenticated writes, current database permissions, DTO validation, and audit records for selected mutations.
+
+Stock movements are append-only and paired transactionally with a fixed-point BSON `Long` balance on each item. A per-item inventory version provides optimistic concurrency control; conflicting MongoDB transactions are retried a bounded number of times. Weights and quantities are stored as integer milli-units, money as integer paise, and MongoDB document IDs as ObjectIds. Prisma relations are application-level references: MongoDB does not enforce foreign keys. Metal rate history is append-only. Public item queries use explicit field projections. Billing, order/payment, notifications, reports and worker modules are not complete yet; the Prisma schema includes data-model foundations for later phases, not proof that those workflows exist.
+
+The storefront reads catalogue and rates from the public API; the API requires the configured MongoDB replica set. Development seed records are not production data. Production use is blocked until the database integration is exercised, business billing rules are approved, access control is verified, and payment/backup/recovery procedures pass their release gates.

@@ -1,0 +1,28 @@
+services:
+  - type: web
+    name: sp-jwellers-api
+    runtime: docker
+    dockerfilePath: ./apps/api/Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: API_PORT
+        value: "10000"
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: WEB_ORIGIN
+        sync: false
+      - key: SHOP_PUBLIC_NAME
+        value: S.P Jwellers
+      - key: SHOP_PUBLIC_DIRECTOR
+        value: Vikash Shroff
+      - key: SHOP_PUBLIC_ADDRESS
+        value: Gorwara Road Birgunj Parsa Nepal
+      - key: SHOP_PUBLIC_PHONE
+        value: "977 981-1284978"
+      - key: SHOP_WHATSAPP_NUMBER
+        value: "9779811284978"
