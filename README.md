@@ -1159,6 +1159,8 @@ This repository is a monorepo. Deploy the Next.js storefront to Vercel and the e
 
 The Blueprint generates `JWT_ACCESS_SECRET` and sets the public S.P Jwellers profile. Do not copy production secrets into local `.env` files or source control.
 
+The API imports `@jewellery/billing-engine` through the root npm workspace. Its `prebuild` and `pretypecheck` scripts compile that package before Nest/TypeScript resolve its `dist` entry points. Keep dependency installation at the monorepo root (`npm ci`) when building the API; do not install `apps/api` as an isolated package.
+
 ### Deploy the storefront on Vercel
 
 1. Import the GitHub repository as a new Vercel project.

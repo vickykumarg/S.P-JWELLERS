@@ -7,7 +7,7 @@ COPY apps/web/package.json apps/web/package.json
 COPY packages/billing-engine/package.json packages/billing-engine/package.json
 RUN npm ci
 COPY . .
-RUN npm run db:generate && npm run build --workspace @jewellery/billing-engine && npm run build --workspace @jewellery/api
+RUN npm run db:generate && npm run build --workspace @jewellery/api
 
 FROM node:22-bookworm-slim AS runtime
 ENV NODE_ENV=production
