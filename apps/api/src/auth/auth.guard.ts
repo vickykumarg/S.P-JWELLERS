@@ -9,6 +9,7 @@ import { JwtService } from '@nestjs/jwt';
 import { Request } from 'express';
 import { PrismaService } from '../prisma/prisma.service';
 import { PERMISSIONS_KEY } from './permissions';
+import { unrevokedRefreshSessionWhere } from './refresh-session.filter';
 
 export type AuthenticatedUser = {
   id: string;
@@ -43,7 +44,7 @@ export class AuthGuard implements CanActivate {
         where: {
           id: payload.sid,
           userId: payload.sub,
-          revokedAt: null,
+          ...unrevokedRefreshSessionWhere,
           expiresAt: { gt: new Date() },
           user: { is: { status: 'ACTIVE' } },
         },

@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import * as argon2 from 'argon2';
 import { AuditService } from '../audit/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { unrevokedRefreshSessionWhere } from '../auth/refresh-session.filter';
 import { CreateUserDto, UpdateUserStatusDto } from './users.dto';
 
 @Injectable()
@@ -60,7 +61,10 @@ export class UsersService {
       if (!current) throw new NotFoundException({ code: 'USER_NOT_FOUND', message: 'User not found.' });
       const user = await tx.user.update({ where: { id }, data: { status: dto.status }, select: { id: true, email: true, status: true } });
       if (dto.status === 'DISABLED') {
-        await tx.refreshSession.updateMany({ where: { userId: id, revokedAt: null }, data: { revokedAt: new Date() } });
+        await tx.refreshSession.updateMany({
+          where: { userId: id, ...unrevokedRefreshSessionWhere },
+          data: { revokedAt: new Date() },
+        });
       }
       await this.audit.write('user.status.update', 'user', id, actorId, undefined, {
         from: current.status, to: dto.status,

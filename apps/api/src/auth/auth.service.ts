@@ -4,6 +4,7 @@ import { UserStatus } from '@prisma/client';
 import * as argon2 from 'argon2';
 import { randomBytes } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service';
+import { unrevokedRefreshSessionWhere } from './refresh-session.filter';
 
 const refreshLifetimeMs = 30 * 24 * 60 * 60 * 1000;
 const dummyPasswordHash = argon2.hash('not-a-real-user-password');
@@ -36,7 +37,7 @@ export class AuthService {
     const now = new Date();
     const nextSession = await this.prisma.$transaction(async (tx) => {
       const revoked = await tx.refreshSession.updateMany({
-        where: { id: session.id, revokedAt: null, expiresAt: { gt: now } },
+        where: { id: session.id, ...unrevokedRefreshSessionWhere, expiresAt: { gt: now } },
         data: { revokedAt: now },
       });
       if (revoked.count !== 1) throw this.invalidSession();
@@ -62,7 +63,7 @@ export class AuthService {
     const sessionId = cookieValue.split('.')[0];
     if (sessionId) {
       await this.prisma.refreshSession.updateMany({
-        where: { id: sessionId, revokedAt: null },
+        where: { id: sessionId, ...unrevokedRefreshSessionWhere },
         data: { revokedAt: new Date() },
       });
     }
@@ -92,7 +93,10 @@ export class AuthService {
     const passwordHash = await argon2.hash(newPassword, { type: argon2.argon2id });
     await this.prisma.$transaction(async (tx) => {
       await tx.user.update({ where: { id: userId }, data: { passwordHash } });
-      await tx.refreshSession.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: new Date() } });
+      await tx.refreshSession.updateMany({
+        where: { userId, ...unrevokedRefreshSessionWhere },
+        data: { revokedAt: new Date() },
+      });
       await tx.auditLog.create({
         data: { actorId: userId, action: 'user.password.change', entity: 'user', entityId: userId, metadata: { sessionId } },
       });
