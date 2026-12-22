@@ -59,7 +59,6 @@ export function SiteHeader() {
       <button className="text-link" type="submit">Search</button>
     </form>}
     {mobileOpen&&<nav className="mobile-nav" aria-label="Mobile navigation">
-      <Link href="/catalogue" onClick={() => setMobileOpen(false)}>Shop all jewellery</Link>
       {collections.map((entry) => <Link key={entry.href} href={entry.href} onClick={() => setMobileOpen(false)}>{entry.label}</Link>)}
       <Link href="/custom-order" onClick={() => setMobileOpen(false)}>Custom jewellery enquiry</Link>
       <Link href="/stores" onClick={() => setMobileOpen(false)}>Store locator</Link>
