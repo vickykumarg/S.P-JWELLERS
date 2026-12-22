@@ -34,6 +34,9 @@ export class CreateItemDto {
   @Matches(decimalPattern) netWeight!: string;
   @IsOptional() @Matches(decimalPattern) stoneWeight?: string;
   @IsOptional() @IsString() stoneDetails?: string;
+  @IsOptional() @Matches(/^\d{4,8}$/) hsnCode?: string;
+  @IsOptional() @IsString() @Matches(/^[A-Z0-9_-]{2,40}$/) taxCategory?: string;
+  @IsOptional() @IsBoolean() pricesTaxInclusive?: boolean;
   @IsString() @Matches(/^(PER_GRAM_PAISE|PERCENT|FIXED_PAISE)$/) makingChargeMode!: string;
   @Matches(/^\d{1,12}(\.\d{1,4})?$/) makingChargeValue!: string;
   @IsOptional() @IsString() huid?: string;
@@ -50,6 +53,9 @@ export class UpdateItemDto {
   @IsOptional() @Matches(decimalPattern) netWeight?: string;
   @IsOptional() @Matches(decimalPattern) stoneWeight?: string;
   @IsOptional() @IsString() stoneDetails?: string;
+  @IsOptional() @Matches(/^\d{4,8}$/) hsnCode?: string;
+  @IsOptional() @IsString() @Matches(/^[A-Z0-9_-]{2,40}$/) taxCategory?: string;
+  @IsOptional() @IsBoolean() pricesTaxInclusive?: boolean;
   @IsOptional() @IsString() huid?: string;
   @IsOptional() @IsBoolean() onlineSaleEnabled?: boolean;
   @IsOptional() @IsBoolean() websiteVisible?: boolean;

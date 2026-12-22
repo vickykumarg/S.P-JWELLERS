@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
+import { AdminNavigation } from "../admin-navigation";
 
 type StockItem = { id:string;sku:string;name:string;metal:string;purity:string;balance:string };
 const api=process.env.NEXT_PUBLIC_API_URL??"http://localhost:4000/api/v1";
@@ -48,7 +49,7 @@ export function StockManager() {
 
   if(loading&&authorized===null)return <main className="section"><p role="status">Loading stock…</p></main>;
   if(authorized===false)return <main className="section"><h1>Stock access required</h1><p>Sign in with stock permissions to continue.</p><Link className="primary-btn" href="/login">Sign in</Link></main>;
-  return <main className="admin-shell"><aside className="admin-sidebar"><div className="admin-logo">Aurelia Admin</div><nav className="admin-nav"><Link href="/admin">Dashboard</Link><Link href="/admin/items">Items</Link><Link className="active" href="/admin/stock">Stock</Link><Link href="/admin/rates">Rates</Link></nav></aside>
+  return <main className="admin-shell"><AdminNavigation active="/admin/stock"/>
     <section className="admin-main"><div className="admin-top"><div><small>Append-only movement ledger</small><h1>Stock</h1></div><Link className="secondary-btn" href="/admin">Dashboard</Link></div>
       {error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
       <div className="admin-panel" style={{marginBottom:20}}><h2 style={{fontFamily:"var(--font-serif)",fontSize:24}}>Record stock movement</h2>

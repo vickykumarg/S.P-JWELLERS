@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
+import { AdminNavigation } from "../admin-navigation";
 
 type User={id:string;name:string;email:string;status:"ACTIVE"|"DISABLED";userRoles:{role:{name:string;key:string}}[]};
 const api=process.env.NEXT_PUBLIC_API_URL??"http://localhost:4000/api/v1";
@@ -62,7 +63,7 @@ export function UsersManager() {
 
   if(loading&&authorized===null)return <main className="section"><p role="status">Loading staff accounts…</p></main>;
   if(authorized===false)return <main className="section"><h1>Owner access required</h1><p>User administration is restricted.</p><Link className="primary-btn" href="/login">Sign in</Link></main>;
-  return <main className="admin-shell"><aside className="admin-sidebar"><div className="admin-logo">Aurelia Admin</div><nav className="admin-nav"><Link href="/admin">Dashboard</Link><Link href="/admin/items">Items</Link><Link href="/admin/stock">Stock</Link><Link href="/admin/rates">Rates</Link><Link className="active" href="/admin/users">Users</Link></nav></aside>
+  return <main className="admin-shell"><AdminNavigation active="/admin/users"/>
     <section className="admin-main"><div className="admin-top"><div><small>Owner-only account management</small><h1>Staff users</h1></div><Link className="secondary-btn" href="/admin">Dashboard</Link></div>
       {error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
       <div className="admin-panel" style={{marginBottom:20}}><h2 style={{fontFamily:"var(--font-serif)",fontSize:24}}>Create staff account</h2><form onSubmit={create} className="form-grid">

@@ -2,9 +2,10 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
+import { AdminNavigation } from "../admin-navigation";
 
 type Category = { id: string; name: string };
-type Item = { id: string; sku: string; slug: string; name: string; metal: string; purity: string; grossWeight: string; websiteVisible: boolean; priceType:string };
+type Item = { id: string; sku: string; slug: string; name: string; metal: string; purity: string; grossWeight: string; hsnCode: string|null; taxCategory: string; websiteVisible: boolean; priceType:string };
 const api = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000/api/v1";
 
 async function csrfToken() {
@@ -57,6 +58,9 @@ export function ItemsManager() {
         stoneWeight:String(form.get("stoneWeight")||"0"),makingChargeMode:String(form.get("makingChargeMode")),
         makingChargeValue:String(form.get("makingChargeValue")||"0"),websiteVisible:form.get("websiteVisible")==="on",
         onlineSaleEnabled:false,priceType:String(form.get("priceType")),
+        hsnCode:String(form.get("hsnCode")||"")||undefined,taxCategory:String(form.get("taxCategory")),
+        pricesTaxInclusive:form.get("pricesTaxInclusive")==="on",
+        displayPricePaise:String(form.get("displayPricePaise")||"")||undefined,
       };
       const response=await fetch(`${api}/items`,{method:"POST",credentials:"include",headers:{"content-type":"application/json","x-csrf-token":token},body:JSON.stringify(payload)});
       const result=await response.json() as {message?:string};
@@ -83,7 +87,7 @@ export function ItemsManager() {
   if(loading&&authorized===null)return <main className="section"><p role="status">Loading catalogue…</p></main>;
   if(authorized===false)return <main className="section"><h1>Authorized sign-in required</h1><p>You need item access to manage this catalogue.</p><Link className="primary-btn" href="/login">Sign in</Link></main>;
 
-  return <main className="admin-shell"><aside className="admin-sidebar"><div className="admin-logo">Aurelia Admin</div><nav className="admin-nav"><Link href="/admin">Dashboard</Link><Link className="active" href="/admin/items">Items</Link><Link href="/admin/stock">Stock</Link><Link href="/admin/rates">Rates</Link></nav></aside>
+  return <main className="admin-shell"><AdminNavigation active="/admin/items"/>
     <section className="admin-main"><div className="admin-top"><div><small>Catalogue administration</small><h1>Items</h1></div><Link className="secondary-btn" href="/admin">Dashboard</Link></div>
       {error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
       <div className="admin-panel" style={{marginBottom:20}}><h2 style={{fontFamily:"var(--font-serif)",fontSize:24}}>Create item</h2>
@@ -92,8 +96,12 @@ export function ItemsManager() {
           <label>URL slug<input className="filter" name="slug" required pattern="[a-z0-9-]+"/></label>
           <label>Product name<input className="filter" name="name" required minLength={2}/></label>
           <label>Category<select className="filter" name="categoryId" required>{categories.map((category)=><option value={category.id} key={category.id}>{category.name}</option>)}</select></label>
-          <label>Metal<select className="filter" name="metal"><option value="GOLD">Gold</option><option value="SILVER">Silver</option><option value="PLATINUM">Platinum</option></select></label>
+          <label>Metal<select className="filter" name="metal"><option value="GOLD">Gold</option><option value="SILVER">Silver</option><option value="PLATINUM">Platinum</option><option value="OTHER">Other / no metal</option></select></label>
           <label>Purity<input className="filter" name="purity" required placeholder="22K"/></label>
+          <label>HSN/SAC (optional for development)<input className="filter" name="hsnCode" pattern="[0-9]{4,8}" maxLength={8}/></label>
+          <label>GST category<select className="filter" name="taxCategory"><option value="QUALIFYING_JEWELLERY">Qualifying jewellery</option><option value="IMITATION_JEWELLERY">Imitation jewellery</option><option value="REPAIR_SERVICE">Repair service</option><option value="POLISHING_SERVICE">Polishing service</option><option value="JOB_WORK">Job work</option></select></label>
+          <label>Fixed unit price (paise; for non-metal items)<input className="filter" name="displayPricePaise" inputMode="numeric" pattern="[0-9]{1,15}"/></label>
+          <label className="check-label"><input type="checkbox" name="pricesTaxInclusive"/> Unit price includes GST</label>
           <label>Gross weight (g)<input className="filter" name="grossWeight" required inputMode="decimal" pattern="[0-9]+([.][0-9]{1,3})?"/></label>
           <label>Net weight (g)<input className="filter" name="netWeight" required inputMode="decimal" pattern="[0-9]+([.][0-9]{1,3})?"/></label>
           <label>Stone weight (g)<input className="filter" name="stoneWeight" defaultValue="0" inputMode="decimal" pattern="[0-9]+([.][0-9]{1,3})?"/></label>

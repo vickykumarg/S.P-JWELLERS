@@ -2,6 +2,8 @@ import { PrismaClient, Metal, PriceType } from '@prisma/client';
 import * as argon2 from 'argon2';
 import { config } from 'dotenv';
 import { parseFixedPoint } from '../src/common/fixed-point';
+import { readBillingConfiguration } from '../src/billing/billing.config';
+import { defaultTaxSettings } from '../src/billing/tax-rules';
 
 config({ path: '../../.env' });
 
@@ -11,7 +13,7 @@ const permissions = [
   'item.read', 'item.write', 'stock.read', 'stock.receive', 'stock.adjust',
   'rate.read', 'rate.write', 'customer.read', 'customer.write',
   'invoice.create', 'invoice.read', 'invoice.cancel.request', 'invoice.cancel.approve',
-  'payment.record', 'payment.refund', 'order.read', 'order.fulfil', 'order.refund',
+  'invoice.return', 'invoice.exchange', 'payment.record', 'payment.refund', 'order.read', 'order.fulfil', 'order.refund',
   'report.sales.read', 'report.tax.read', 'audit.read', 'user.manage', 'settings.manage',
 ];
 
@@ -25,6 +27,7 @@ const catalog = [
 ];
 
 async function seed() {
+  const billingConfiguration = readBillingConfiguration(process.env);
   const permissionRows = await Promise.all(
     permissions.map((key) => prisma.permission.upsert({ where: { key }, update: {}, create: { key } })),
   );
@@ -33,6 +36,7 @@ async function seed() {
     MANAGER: permissions.filter((permission) => !['user.manage', 'settings.manage', 'rate.write'].includes(permission)),
     CASHIER: ['item.read', 'stock.read', 'rate.read', 'customer.read', 'customer.write', 'invoice.create', 'invoice.read', 'payment.record'],
     INVENTORY: ['item.read', 'item.write', 'stock.read', 'stock.receive', 'stock.adjust'],
+    ACCOUNTANT: ['invoice.read', 'payment.record', 'payment.refund', 'report.sales.read', 'report.tax.read', 'audit.read'],
   };
   const roleRows = await Promise.all(Object.entries(permissionsByRole).map(async ([key, keys]) => {
     const role = await prisma.role.upsert({ where: { key }, update: {}, create: { key, name: key.replace('_', ' ') } });
@@ -44,6 +48,20 @@ async function seed() {
     })));
     return role;
   }));
+  if (billingConfiguration.appEnvironment !== 'production') {
+    const taxSettings = await prisma.taxSettings.findFirst({ orderBy: { version: 'desc' } });
+    const configHasRules = taxSettings?.config && typeof taxSettings.config === 'object'
+      && 'rules' in taxSettings.config && Array.isArray(taxSettings.config.rules);
+    if (!configHasRules) {
+      await prisma.taxSettings.create({
+        data: {
+          version: (taxSettings?.version ?? 0) + 1,
+          approved: false,
+          config: defaultTaxSettings(billingConfiguration),
+        },
+      });
+    }
+  }
   const ownerEmail = process.env.SEED_OWNER_EMAIL;
   const ownerPassword = process.env.SEED_OWNER_PASSWORD;
   if (ownerEmail && ownerPassword) {
@@ -67,7 +85,7 @@ async function seed() {
     }
   }
 
-  if (process.env.NODE_ENV === 'production') return;
+  if (billingConfiguration.appEnvironment === 'production' || process.env.NODE_ENV === 'production') return;
   const categories = new Map<string, string>();
   for (const name of new Set(catalog.map((entry) => entry.category))) {
     const slug = name.toLowerCase().replace(/\s+/g, '-');

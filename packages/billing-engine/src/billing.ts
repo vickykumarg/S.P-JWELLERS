@@ -1,4 +1,6 @@
 import Decimal from 'decimal.js';
+export { calculateGst } from './gst';
+export type { GstComponentName, GstRates, GstSupply } from './gst';
 
 export type MakingCharge =
   | { mode: 'PER_GRAM'; valuePaisePerGram: string }

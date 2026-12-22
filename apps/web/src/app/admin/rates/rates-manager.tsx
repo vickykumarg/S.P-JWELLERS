@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
+import { AdminNavigation } from "../admin-navigation";
 import type { PublicRate } from "@/lib/catalog";
 import { formatPaise } from "@/lib/money";
 
@@ -55,7 +56,7 @@ export function RatesManager() {
 
   if(loading&&authorized===null)return <main className="section"><p role="status">Loading rates…</p></main>;
   if(authorized===false)return <main className="section"><h1>Rate access required</h1><p>Sign in with rate permissions to continue.</p><Link className="primary-btn" href="/login">Sign in</Link></main>;
-  return <main className="admin-shell"><aside className="admin-sidebar"><div className="admin-logo">Aurelia Admin</div><nav className="admin-nav"><Link href="/admin">Dashboard</Link><Link href="/admin/items">Items</Link><Link href="/admin/stock">Stock</Link><Link className="active" href="/admin/rates">Rates</Link></nav></aside>
+  return <main className="admin-shell"><AdminNavigation active="/admin/rates"/>
     <section className="admin-main"><div className="admin-top"><div><small>Manual shop-entered rates</small><h1>Daily rates</h1></div><Link className="secondary-btn" href="/admin">Dashboard</Link></div>
       {error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
       <div className="admin-panel" style={{marginBottom:20}}><h2 style={{fontFamily:"var(--font-serif)",fontSize:24}}>Add a rate revision</h2>

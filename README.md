@@ -118,8 +118,7 @@ Use a TypeScript monorepo.
 
 | Layer | Technology | Purpose |
 |---|---|---|
-| Public storefront | Next.js, TypeScript, Tailwind CSS | SEO, product catalogue, checkout |
-| Admin/POS | React, TypeScript, Vite, TanStack Query | Operations and billing |
+| Storefront + Admin/POS | Next.js, TypeScript, Tailwind CSS | Public storefront and co-hosted `/admin` operations |
 | UI components | shadcn/ui + accessible primitives | Consistent admin UI |
 | Backend | NestJS, TypeScript | REST API and domain modules |
 | ORM | Prisma 6.19 | Type-safe MongoDB database access and schema sync |
@@ -145,8 +144,7 @@ Suggested repository:
 ```text
 jewellery-platform/
 ├── apps/
-│   ├── storefront/                 # Next.js customer website
-│   ├── admin/                      # React admin dashboard and POS
+│   ├── web/                        # Next.js storefront and integrated /admin routes
 │   └── api/                        # NestJS backend
 ├── packages/
 │   ├── contracts/                  # Shared DTOs, schemas and API types
@@ -351,28 +349,26 @@ Do not include customer information without explicit consent. The product page m
 
 ```text
 /login
-/dashboard
-/catalogue/items
-/catalogue/items/new
-/catalogue/items/:id
-/inventory
-/rates
-/customers
-/customers/:id
-/pos
-/invoices
-/invoices/:id
-/online-orders
-/online-orders/:id
-/payments
-/returns
-/reports
-/notifications
-/users
-/roles
-/settings
-/audit-logs
+/admin
+/admin/items
+/admin/stock
+/admin/rates
+/admin/customers
+/admin/pos
+/admin/invoices
+/admin/online-orders
+/admin/payments
+/admin/returns
+/admin/reports
+/admin/notifications
+/admin/users
+/admin/roles
+/admin/settings
+/admin/audit-logs
+/admin/security
 ```
+
+The admin screens are Next.js routes in the same web app as the storefront; they use the existing web server and the shared API, not a separate admin server.
 
 Admin UI must include:
 - Loading, empty, success and error states.
@@ -941,7 +937,7 @@ APP_ENV=local
 API_PORT=4000
 API_BASE_URL=http://localhost:4000
 STOREFRONT_URL=http://localhost:3000
-ADMIN_URL=http://localhost:5173
+ADMIN_URL=http://localhost:3000/admin
 
 DATABASE_URL=mongodb://localhost:27017/jewellery?replicaSet=rs0&directConnection=true
 REDIS_URL=redis://localhost:6379
@@ -1103,9 +1099,7 @@ Internet
    |
 CDN / WAF / TLS
    |
-   +---- Storefront (Next.js)
-   |
-   +---- Admin Web (static app)
+   +---- Web App (Next.js storefront and /admin routes)
    |
    +---- Backend API (NestJS)
               |

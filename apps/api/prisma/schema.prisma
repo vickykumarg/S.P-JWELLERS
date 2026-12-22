@@ -16,6 +16,7 @@ enum Metal {
   GOLD
   SILVER
   PLATINUM
+  OTHER
 }
 
 enum PriceType {
@@ -45,14 +46,27 @@ enum PaymentMethod {
   CASH
   UPI
   CARD
+  DEBIT_CARD
+  CREDIT_CARD
   BANK_TRANSFER
   ADVANCE
   GATEWAY
+  OTHER
+}
+
+enum PaymentDirection {
+  RECEIPT
+  REFUND
 }
 
 enum InvoiceStatus {
   ISSUED
   CANCELLED
+}
+
+enum CustomerType {
+  B2B
+  B2C
 }
 
 enum OrderStatus {
@@ -114,6 +128,7 @@ model User {
   rateUpdates      MetalRate[]          @relation("MetalRateActor")
   issuedInvoices   Invoice[]            @relation("InvoiceActor")
   invoicePayments  InvoicePayment[]     @relation("InvoicePaymentActor")
+  posEstimates     PosEstimate[]
   orderTransitions OrderStatusHistory[] @relation("OrderStatusActor")
   stockAudits      StockAudit[]         @relation("StockAuditActor")
 }
@@ -197,6 +212,9 @@ model Item {
   stoneWeightMilli        BigInt             @default(0) @db.Long
   stoneDetails            String?
   stoneChargePaise        BigInt             @default(0) @db.Long
+  hsnCode                 String?
+  taxCategory             String             @default("QUALIFYING_JEWELLERY")
+  pricesTaxInclusive      Boolean            @default(false)
   makingChargeMode        String
   makingChargeValueScaled BigInt             @db.Long
   huid                    String?
@@ -275,11 +293,15 @@ model Customer {
   phone     String            @unique
   email     String?
   address   String?
+  stateCode String?
+  gstin     String?
+  type      CustomerType      @default(B2C)
   notes     String?
   createdAt DateTime          @default(now())
   updatedAt DateTime          @updatedAt
   consents  CustomerConsent[]
   invoices  Invoice[]
+  estimates PosEstimate[]
   orders    Order[]
   addresses CustomerAddress[]
 
@@ -350,25 +372,33 @@ model BillSeries {
 }
 
 model Invoice {
-  id            String           @id @default(auto()) @map("_id") @db.ObjectId
-  number        String           @unique
-  customerId    String?          @db.ObjectId
-  status        InvoiceStatus    @default(ISSUED)
-  currency      String           @default("INR")
-  subtotalPaise BigInt           @db.Long
-  discountPaise BigInt           @default(0) @db.Long
-  taxPaise      BigInt           @default(0) @db.Long
-  totalPaise    BigInt           @db.Long
-  paidPaise     BigInt           @default(0) @db.Long
-  calculation   Json
-  issuedAt      DateTime         @default(now())
-  actorId       String           @db.ObjectId
-  customer      Customer?        @relation(fields: [customerId], references: [id], onDelete: Restrict)
-  actor         User             @relation("InvoiceActor", fields: [actorId], references: [id], onDelete: Restrict)
-  lines         InvoiceLine[]
-  payments      InvoicePayment[]
-  returns       ReturnRecord[]
-  exchanges     ExchangeItem[]
+  id                     String           @id @default(auto()) @map("_id") @db.ObjectId
+  number                 String           @unique
+  customerId             String?          @db.ObjectId
+  status                 InvoiceStatus    @default(ISSUED)
+  currency               String           @default("INR")
+  subtotalPaise          BigInt           @db.Long
+  discountPaise          BigInt           @default(0) @db.Long
+  taxPaise               BigInt           @default(0) @db.Long
+  totalPaise             BigInt           @db.Long
+  paidPaise              BigInt           @default(0) @db.Long
+  taxablePaise           BigInt?          @db.Long
+  placeOfSupplyStateCode String?
+  financialYear          String?
+  customerType           CustomerType?
+  customerGstin          String?
+  customerSnapshot       Json?
+  businessSnapshot       Json?
+  calculation            Json
+  issuedAt               DateTime         @default(now())
+  actorId                String           @db.ObjectId
+  customer               Customer?        @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  actor                  User             @relation("InvoiceActor", fields: [actorId], references: [id], onDelete: Restrict)
+  lines                  InvoiceLine[]
+  payments               InvoicePayment[]
+  estimates              PosEstimate[]
+  returns                ReturnRecord[]
+  exchanges              ExchangeItem[]
 
   @@index([issuedAt, customerId])
 }
@@ -381,22 +411,53 @@ model InvoiceLine {
   description    String
   calculation    Json
   lineTotalPaise BigInt  @db.Long
+  hsnCode        String?
+  taxablePaise   BigInt? @db.Long
+  taxPaise       BigInt? @db.Long
+  cgstPaise      BigInt? @db.Long
+  bgstPaise      BigInt? @db.Long
+  igstPaise      BigInt? @db.Long
+  taxBreakup     Json?
   invoice        Invoice @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
   item           Item    @relation(fields: [itemId], references: [id], onDelete: Restrict)
+
+  @@index([hsnCode])
 }
 
 model InvoicePayment {
-  id          String        @id @default(auto()) @map("_id") @db.ObjectId
-  invoiceId   String        @db.ObjectId
-  amountPaise BigInt        @db.Long
-  method      PaymentMethod
-  reference   String?
-  actorId     String        @db.ObjectId
-  receivedAt  DateTime      @default(now())
-  invoice     Invoice       @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
-  actor       User          @relation("InvoicePaymentActor", fields: [actorId], references: [id], onDelete: Restrict)
+  id                String           @id @default(auto()) @map("_id") @db.ObjectId
+  invoiceId         String           @db.ObjectId
+  amountPaise       BigInt           @db.Long
+  method            PaymentMethod
+  direction         PaymentDirection @default(RECEIPT)
+  reference         String?
+  externalReference String?
+  reversalOfId      String?          @db.ObjectId
+  actorId           String           @db.ObjectId
+  receivedAt        DateTime         @default(now())
+  createdAt         DateTime         @default(now())
+  invoice           Invoice          @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  actor             User             @relation("InvoicePaymentActor", fields: [actorId], references: [id], onDelete: Restrict)
 
   @@index([invoiceId, receivedAt])
+}
+
+model PosEstimate {
+  id         String    @id @default(auto()) @map("_id") @db.ObjectId
+  number     String    @unique
+  customerId String?   @db.ObjectId
+  actorId    String    @db.ObjectId
+  invoiceId  String?   @db.ObjectId
+  status     String    @default("DRAFT")
+  snapshot   Json
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  customer   Customer? @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  actor      User      @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  invoice    Invoice?  @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+
+  @@index([customerId, createdAt])
+  @@index([status, createdAt])
 }
 
 model Order {
@@ -575,6 +636,9 @@ model ReturnRecord {
   status      String
   reason      String
   amountPaise BigInt      @db.Long
+  taxPaise    BigInt?     @db.Long
+  refundPaise BigInt?     @db.Long
+  lines       Json?
   actorId     String      @db.ObjectId
   createdAt   DateTime    @default(now())
   invoice     Invoice     @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
@@ -586,6 +650,10 @@ model CreditNote {
   number      String       @unique
   returnId    String       @unique @db.ObjectId
   amountPaise BigInt       @db.Long
+  taxPaise    BigInt?      @db.Long
+  cgstPaise   BigInt       @default(0) @db.Long
+  bgstPaise   BigInt       @default(0) @db.Long
+  igstPaise   BigInt       @default(0) @db.Long
   issuedAt    DateTime     @default(now())
   snapshot    Json
   return      ReturnRecord @relation(fields: [returnId], references: [id], onDelete: Restrict)

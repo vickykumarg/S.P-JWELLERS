@@ -8,10 +8,12 @@ import { randomUUID } from 'node:crypto';
 import { AppModule } from './app.module';
 import { ApiExceptionFilter } from './common/api-exception.filter';
 import { BigIntSerializerInterceptor } from './common/bigint-serializer.interceptor';
+import { readBillingConfiguration } from './billing/billing.config';
 
 config({ path: process.env.ENV_FILE ?? '../../.env' });
 
 async function bootstrap() {
+  readBillingConfiguration();
   if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL must be configured.');
   if (!process.env.JWT_ACCESS_SECRET || Buffer.byteLength(process.env.JWT_ACCESS_SECRET) < 32) {
     throw new Error('JWT_ACCESS_SECRET must contain at least 32 bytes.');

@@ -2,6 +2,7 @@
 
 import { FormEvent, useState } from "react";
 import Link from "next/link";
+import { AdminNavigation } from "../admin-navigation";
 import { useRouter } from "next/navigation";
 
 const api=process.env.NEXT_PUBLIC_API_URL??"http://localhost:4000/api/v1";
@@ -27,7 +28,7 @@ export function SecuritySettings() {
     }catch(reason){setError(reason instanceof Error?reason.message:"Password change failed.");}
     finally{setBusy(false);}
   }
-  return <main className="admin-shell"><aside className="admin-sidebar"><div className="admin-logo">Aurelia Admin</div><nav className="admin-nav"><Link href="/admin">Dashboard</Link><Link href="/admin/security" className="active">Security</Link></nav></aside>
+  return <main className="admin-shell"><AdminNavigation active="/admin/security"/>
     <section className="admin-main"><div className="admin-top"><div><small>Account security</small><h1>Change password</h1></div><Link className="secondary-btn" href="/admin">Dashboard</Link></div>
       <form className="admin-panel form-grid" onSubmit={submit} style={{gridTemplateColumns:"1fr"}}>
         <label>Current password<input className="filter" type="password" name="currentPassword" autoComplete="current-password" required minLength={12}/></label>
