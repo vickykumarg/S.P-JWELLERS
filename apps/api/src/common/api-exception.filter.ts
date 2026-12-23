@@ -1,4 +1,5 @@
 import { ArgumentsHost, Catch, ExceptionFilter, HttpException, HttpStatus } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { Request, Response } from 'express';
 
 @Catch()
@@ -15,6 +16,12 @@ export class ApiExceptionFilter implements ExceptionFilter {
         event: 'api.error',
         requestId: request.requestId,
         errorType: exception instanceof Error ? exception.name : 'UnknownError',
+        ...(exception instanceof Prisma.PrismaClientKnownRequestError
+          ? {
+              prismaCode: exception.code,
+              ...(typeof exception.meta?.modelName === 'string' ? { prismaModel: exception.meta.modelName } : {}),
+            }
+          : {}),
       }));
     }
     const validationMessages = Array.isArray(details.message) ? details.message : undefined;

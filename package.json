@@ -9,7 +9,7 @@
   ],
   "scripts": {
     "dev": "node -r dotenv/config node_modules/concurrently/dist/bin/concurrently.js -k -n api,web -c blue,green \"npm run dev:prepared --workspace @jewellery/api\" \"npm run dev --workspace web\"",
-    "build": "npm run db:generate && npm run build --workspace @jewellery/api && npm run build --workspace web",
+    "build": "npm run build --workspace @jewellery/api && npm run build --workspace web",
     "lint": "npm run lint --workspace @jewellery/api && npm run lint --workspace web",
     "typecheck": "npm run typecheck --workspace @jewellery/billing-engine && npm run typecheck --workspace @jewellery/api && npm run typecheck --workspace web",
     "test": "npm run db:generate && npm run test --workspace @jewellery/api && npm run test --workspace @jewellery/billing-engine",
